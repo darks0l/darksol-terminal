@@ -15,7 +15,7 @@ A unified CLI for market intel, trading, AI-powered analysis, Wiretap/AIM messag
 [![License: GPL-3.0](https://img.shields.io/badge/License-GPL--3.0-gold.svg)](https://www.gnu.org/licenses/gpl-3.0)
 [![Node](https://img.shields.io/badge/node-%3E%3D18.0.0-green.svg)](https://nodejs.org/)
 
-- Current release: **0.23.2**
+- Current release: **0.24.0**
 - Changelog: `CHANGELOG.md`
 
 ## Install
@@ -160,12 +160,22 @@ darksol memory codebase ingest ./my-repo --project my-repo
 darksol memory codebase search "wallet signer" --project my-repo
 darksol memory codebase context "wallet signer" --project my-repo
 darksol memory codebase impact "src/wallet/agent-signer.js" --project my-repo
+darksol memory codebase graph "wallet signer" --project my-repo --display inventory
+darksol memory codebase explain "wallet signer" --project my-repo
+darksol memory codebase entrypoints --project my-repo
+darksol memory codebase owners --project my-repo
+darksol memory codebase hotspots --project my-repo
+darksol memory codebase deadzones --project my-repo
 
 # Scoped codebase context for MCP-style resource boundaries
 darksol memory codebase ingest ./private-repo --project private-repo \
   --resource-uri memory://codebase/private-repo/graph \
   --required-scopes codebase:read,graph:snapshot
 darksol memory codebase context "signer policy" --project private-repo \
+  --resource-uri memory://codebase/private-repo/graph \
+  --grant-scopes codebase:read,graph:snapshot
+darksol memory codebase graph "signer policy" --project private-repo \
+  --display inventory \
   --resource-uri memory://codebase/private-repo/graph \
   --grant-scopes codebase:read,graph:snapshot
 

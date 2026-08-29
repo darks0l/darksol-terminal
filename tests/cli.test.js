@@ -122,6 +122,12 @@ test('command registration includes trade and script subcommands', (t) => {
   assert.match(memoryHelp.stdout, /\bsearch\b/);
   assert.match(memoryHelp.stdout, /\bcontext\b/);
   assert.match(memoryHelp.stdout, /\bimpact\b/);
+  assert.match(memoryHelp.stdout, /\bgraph\b/);
+  assert.match(memoryHelp.stdout, /\bexplain\b/);
+  assert.match(memoryHelp.stdout, /\bentrypoints\b/);
+  assert.match(memoryHelp.stdout, /\bowners\b/);
+  assert.match(memoryHelp.stdout, /\bhotspots\b/);
+  assert.match(memoryHelp.stdout, /\bdeadzones\b/);
 
   const autoHelp = runCli(['auto', '--help'], env);
   assert.equal(autoHelp.status, 0, autoHelp.stderr);

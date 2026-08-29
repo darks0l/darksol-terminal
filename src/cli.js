@@ -75,7 +75,7 @@ import { listSkills, installSkill, skillInfo, uninstallSkill } from './services/
 import { runSetupWizard } from './setup/wizard.js';
 import { displaySoul, hasSoul, resetSoul, runSoulSetup } from './soul/index.js';
 import { clearMemories, exportMemories, getRecentMemories, searchMemories } from './memory/index.js';
-import { contextCodebaseGraph, getDefaultCodebaseDbPath, impactCodebaseGraph, ingestCodebase, parseCodebaseResourceList, searchCodebaseGraph } from './memory/codebase.js';
+import { contextCodebaseGraph, deadzonesCodebaseGraph, entrypointsCodebaseGraph, explainCodebaseGraph, getDefaultCodebaseDbPath, graphCodebaseMemory, hotspotsCodebaseGraph, impactCodebaseGraph, ingestCodebase, ownersCodebaseGraph, parseCodebaseResourceList, searchCodebaseGraph } from './memory/codebase.js';
 import { getAgentStatus, planAgentGoal, runAgentTask } from './agent/index.js';
 import { callHarnessTool, exportHarnessSession, getHarnessEventStream, getHarnessManifest, getHarnessStatus, getHarnessTools, invokeHarnessRpc, listHarnessSessions, planHarnessGoal, runHarnessGoal } from './agent/harness.js';
 import { getAuditLog, getStatus as getAutoStatus, listStrategies as listAutoStrategies, startAutonomous, stopAutonomous } from './agent/autonomous.js';
@@ -1867,6 +1867,237 @@ export async function cli(argv) {
       }
     });
 
+  codebaseMemory
+    .command('graph <query...>')
+    .description('Return a ReMEM codebase graph snapshot for a query')
+    .option('-p, --project <name>', 'Limit traversal to a project')
+    .option('--db <file>', 'ReMEM SQLite DB path', getDefaultCodebaseDbPath())
+    .option('--display <type>', 'Snapshot display type (memory, graph, context, inventory)', 'inventory')
+    .option('-l, --limit <n>', 'Maximum seed result rows', '8')
+    .option('--neighbors <n>', 'Maximum neighbor results', '8')
+    .option('--max-context-chars <n>', 'Maximum context text size', '6000')
+    .option('--connections <types>', 'Comma-separated connection/link types to include')
+    .option('--labels <labels>', 'Comma-separated node labels to include')
+    .option('--owners <owners>', 'Comma-separated top-level owners to include')
+    .option('--resource-uri <uri>', 'Granted resource URI for filtering scoped graph nodes')
+    .option('--grant-scopes <scopes>', 'Comma-separated granted scopes for filtering scoped graph nodes')
+    .option('--json', 'Output as JSON')
+    .action(async (queryParts, opts) => {
+      const query = queryParts.join(' ');
+      const result = await graphCodebaseMemory(query, {
+        project: opts.project,
+        dbPath: resolve(opts.db),
+        displayType: opts.display,
+        limit: parseInt(opts.limit, 10) || 8,
+        neighborLimit: parseInt(opts.neighbors, 10) || 8,
+        maxContextChars: parseInt(opts.maxContextChars, 10) || 6000,
+        connectionTypes: opts.connections,
+        labels: opts.labels,
+        owners: opts.owners,
+        resourceUri: opts.resourceUri,
+        grantScopes: opts.grantScopes,
+      });
+
+      if (opts.json) {
+        console.log(JSON.stringify(result, null, 2));
+        return;
+      }
+
+      showMiniBanner();
+      showSection('CODEBASE GRAPH');
+      info(`Query: ${query}`);
+      info(`Display: ${result.displayType}`);
+      console.log('');
+      kvDisplay([
+        ['Nodes', result.nodes?.length ?? 0],
+        ['Connections', result.connections?.length ?? 0],
+        ['Owners', result.inventory?.owners?.length ?? 0],
+        ['Entrypoints', result.inventory?.entrypoints?.length ?? 0],
+      ]);
+      console.log('');
+      if (result.context) {
+        info('Context');
+        console.log(result.context);
+        console.log('');
+      }
+    });
+
+  codebaseMemory
+    .command('explain <query...>')
+    .description('Explain how a file or symbol fits the ingested codebase graph')
+    .option('-p, --project <name>', 'Limit traversal to a project')
+    .option('--db <file>', 'ReMEM SQLite DB path', getDefaultCodebaseDbPath())
+    .option('-l, --limit <n>', 'Maximum seed result rows', '8')
+    .option('--neighbors <n>', 'Maximum neighbor results', '8')
+    .option('--max-context-chars <n>', 'Maximum context text size', '4000')
+    .option('--connections <types>', 'Comma-separated connection/link types to include')
+    .option('--labels <labels>', 'Comma-separated node labels to include')
+    .option('--owners <owners>', 'Comma-separated top-level owners to include')
+    .option('--resource-uri <uri>', 'Granted resource URI for filtering scoped graph nodes')
+    .option('--grant-scopes <scopes>', 'Comma-separated granted scopes for filtering scoped graph nodes')
+    .option('--json', 'Output as JSON')
+    .action(async (queryParts, opts) => {
+      const query = queryParts.join(' ');
+      const result = await explainCodebaseGraph(query, {
+        project: opts.project,
+        dbPath: resolve(opts.db),
+        limit: parseInt(opts.limit, 10) || 8,
+        neighborLimit: parseInt(opts.neighbors, 10) || 8,
+        maxContextChars: parseInt(opts.maxContextChars, 10) || 4000,
+        connectionTypes: opts.connections,
+        labels: opts.labels,
+        owners: opts.owners,
+        resourceUri: opts.resourceUri,
+        grantScopes: opts.grantScopes,
+      });
+
+      if (opts.json) {
+        console.log(JSON.stringify(result, null, 2));
+        return;
+      }
+
+      showMiniBanner();
+      showSection('CODEBASE EXPLAIN');
+      info(result.summary || query);
+      console.log('');
+      if (result.context) {
+        console.log(result.context);
+        console.log('');
+      }
+    });
+
+  codebaseMemory
+    .command('entrypoints')
+    .description('List likely entrypoints in the ingested codebase graph')
+    .option('-p, --project <name>', 'Limit traversal to a project')
+    .option('--db <file>', 'ReMEM SQLite DB path', getDefaultCodebaseDbPath())
+    .option('-l, --limit <n>', 'Maximum rows', '10')
+    .option('--labels <labels>', 'Comma-separated node labels to include')
+    .option('--owners <owners>', 'Comma-separated top-level owners to include')
+    .option('--resource-uri <uri>', 'Granted resource URI for filtering scoped graph nodes')
+    .option('--grant-scopes <scopes>', 'Comma-separated granted scopes for filtering scoped graph nodes')
+    .option('--json', 'Output as JSON')
+    .action(async (opts) => {
+      const result = await entrypointsCodebaseGraph({
+        project: opts.project,
+        dbPath: resolve(opts.db),
+        limit: parseInt(opts.limit, 10) || 10,
+        labels: opts.labels,
+        owners: opts.owners,
+        resourceUri: opts.resourceUri,
+        grantScopes: opts.grantScopes,
+      });
+
+      if (opts.json) {
+        console.log(JSON.stringify({ entrypoints: result }, null, 2));
+        return;
+      }
+
+      showMiniBanner();
+      showSection('CODEBASE ENTRYPOINTS');
+      result.forEach((item) => console.log(`  ${item.node.content.split('\n')[0]}`));
+      console.log('');
+    });
+
+  codebaseMemory
+    .command('owners')
+    .description('Summarize top-level owners in the ingested codebase graph')
+    .option('-p, --project <name>', 'Limit traversal to a project')
+    .option('--db <file>', 'ReMEM SQLite DB path', getDefaultCodebaseDbPath())
+    .option('-l, --limit <n>', 'Maximum rows', '10')
+    .option('--labels <labels>', 'Comma-separated node labels to include')
+    .option('--owners <owners>', 'Comma-separated top-level owners to include')
+    .option('--resource-uri <uri>', 'Granted resource URI for filtering scoped graph nodes')
+    .option('--grant-scopes <scopes>', 'Comma-separated granted scopes for filtering scoped graph nodes')
+    .option('--json', 'Output as JSON')
+    .action(async (opts) => {
+      const result = await ownersCodebaseGraph({
+        project: opts.project,
+        dbPath: resolve(opts.db),
+        limit: parseInt(opts.limit, 10) || 10,
+        labels: opts.labels,
+        owners: opts.owners,
+        resourceUri: opts.resourceUri,
+        grantScopes: opts.grantScopes,
+      });
+
+      if (opts.json) {
+        console.log(JSON.stringify({ owners: result }, null, 2));
+        return;
+      }
+
+      showMiniBanner();
+      showSection('CODEBASE OWNERS');
+      result.forEach((item) => console.log(`  ${item.owner} (${item.type}) nodes:${item.nodes}`));
+      console.log('');
+    });
+
+  codebaseMemory
+    .command('hotspots')
+    .description('Rank the hottest nodes in the ingested codebase graph')
+    .option('-p, --project <name>', 'Limit traversal to a project')
+    .option('--db <file>', 'ReMEM SQLite DB path', getDefaultCodebaseDbPath())
+    .option('-l, --limit <n>', 'Maximum rows', '10')
+    .option('--labels <labels>', 'Comma-separated node labels to include')
+    .option('--owners <owners>', 'Comma-separated top-level owners to include')
+    .option('--resource-uri <uri>', 'Granted resource URI for filtering scoped graph nodes')
+    .option('--grant-scopes <scopes>', 'Comma-separated granted scopes for filtering scoped graph nodes')
+    .option('--json', 'Output as JSON')
+    .action(async (opts) => {
+      const result = await hotspotsCodebaseGraph({
+        project: opts.project,
+        dbPath: resolve(opts.db),
+        limit: parseInt(opts.limit, 10) || 10,
+        labels: opts.labels,
+        owners: opts.owners,
+        resourceUri: opts.resourceUri,
+        grantScopes: opts.grantScopes,
+      });
+
+      if (opts.json) {
+        console.log(JSON.stringify({ hotspots: result }, null, 2));
+        return;
+      }
+
+      showMiniBanner();
+      showSection('CODEBASE HOTSPOTS');
+      result.forEach((item) => console.log(`  ${item.node.content.split('\n')[0]} in:${item.incoming} out:${item.outgoing}`));
+      console.log('');
+    });
+
+  codebaseMemory
+    .command('deadzones')
+    .description('Surface isolated nodes in the ingested codebase graph')
+    .option('-p, --project <name>', 'Limit traversal to a project')
+    .option('--db <file>', 'ReMEM SQLite DB path', getDefaultCodebaseDbPath())
+    .option('-l, --limit <n>', 'Maximum rows', '10')
+    .option('--labels <labels>', 'Comma-separated node labels to include')
+    .option('--owners <owners>', 'Comma-separated top-level owners to include')
+    .option('--resource-uri <uri>', 'Granted resource URI for filtering scoped graph nodes')
+    .option('--grant-scopes <scopes>', 'Comma-separated granted scopes for filtering scoped graph nodes')
+    .option('--json', 'Output as JSON')
+    .action(async (opts) => {
+      const result = await deadzonesCodebaseGraph({
+        project: opts.project,
+        dbPath: resolve(opts.db),
+        limit: parseInt(opts.limit, 10) || 10,
+        labels: opts.labels,
+        owners: opts.owners,
+        resourceUri: opts.resourceUri,
+        grantScopes: opts.grantScopes,
+      });
+
+      if (opts.json) {
+        console.log(JSON.stringify({ deadzones: result }, null, 2));
+        return;
+      }
+
+      showMiniBanner();
+      showSection('CODEBASE DEADZONES');
+      result.forEach((item) => console.log(`  ${item.node.content.split('\n')[0]} in:${item.incoming} out:${item.outgoing}`));
+      console.log('');
+    });
+
   // ═══════════════════════════════════════
   // SETUP COMMAND
   // ═══════════════════════════════════════
@@ -3594,7 +3825,7 @@ function showCommandList() {
     ['keys', 'API key vault'],
     ['soul', 'Identity and agent personality'],
     ['memory', 'Persistent cross-session memory'],
-    ['memory codebase', 'ReMEM codebase graph ingestion + subgraph recall'],
+    ['memory codebase', 'ReMEM codebase graph ingestion + inspection'],
     ['script', 'Execution scripts & strategies'],
     ['market', 'Market intel & token data'],
     ['whale', 'Whale Radar - wallet tracking'],
@@ -3681,7 +3912,7 @@ function generateBashCompletion() {
     ln: 'init start stop info balance pay invoice offer decode channels open close force-close peers connect liquidity jit-channel history',
     soul: 'show reset',
     memory: 'show search clear export codebase',
-    codebase: 'ingest search context impact',
+    codebase: 'ingest search context impact graph explain entrypoints owners hotspots deadzones',
     script: 'create list run show edit delete clone templates',
     config: 'show model set rpc',
     security: 'status',

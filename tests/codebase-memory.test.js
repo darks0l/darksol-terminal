@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { buildCodebaseGraph, contextCodebaseGraph, impactCodebaseGraph, ingestCodebase, searchCodebaseGraph } from '../src/memory/codebase.js';
+import { buildCodebaseGraph, contextCodebaseGraph, deadzonesCodebaseGraph, entrypointsCodebaseGraph, explainCodebaseGraph, graphCodebaseMemory, hotspotsCodebaseGraph, impactCodebaseGraph, ingestCodebase, ownersCodebaseGraph, searchCodebaseGraph } from '../src/memory/codebase.js';
 
 function makeFixture() {
   const root = mkdtempSync(join(tmpdir(), 'darksol-codebase-'));
@@ -98,6 +98,52 @@ test('ingestCodebase stores scoped resource metadata and context honors grants',
     });
     assert.ok(allowed.results.some((entry) => entry.metadata?.name === 'OrderService'));
     assert.ok(allowed.context.includes('OrderService'));
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+    rmSync(dbRoot, { recursive: true, force: true });
+  }
+});
+
+test('advanced codebase graph helpers expose graph, explain, and inventory slices', async () => {
+  const root = makeFixture();
+  const dbRoot = mkdtempSync(join(tmpdir(), 'darksol-codebase-db-'));
+  const dbPath = join(dbRoot, 'remem.db');
+  try {
+    await ingestCodebase(root, { project: 'fixture', dbPath });
+
+    const graph = await graphCodebaseMemory('OrderService', {
+      project: 'fixture',
+      dbPath,
+      displayType: 'inventory',
+      limit: 5,
+      neighborLimit: 10,
+    });
+    assert.equal(graph.name, 'Codebase Graph as memory');
+    assert.equal(graph.displayType, 'inventory');
+    assert.ok(Array.isArray(graph.nodes));
+    assert.ok(graph.inventory.owners.some((item) => item.owner === 'src'));
+
+    const explain = await explainCodebaseGraph('OrderService', {
+      project: 'fixture',
+      dbPath,
+      connectionTypes: 'calls',
+      limit: 5,
+      neighborLimit: 10,
+    });
+    assert.match(explain.summary, /OrderService/);
+    assert.match(explain.context, /OrderService/);
+
+    const entrypoints = await entrypointsCodebaseGraph({ project: 'fixture', dbPath, limit: 5 });
+    assert.ok(entrypoints.length >= 1);
+
+    const owners = await ownersCodebaseGraph({ project: 'fixture', dbPath, limit: 5 });
+    assert.ok(owners.some((item) => item.owner === 'src'));
+
+    const hotspots = await hotspotsCodebaseGraph({ project: 'fixture', dbPath, limit: 5 });
+    assert.ok(hotspots.length >= 1);
+
+    const deadzones = await deadzonesCodebaseGraph({ project: 'fixture', dbPath, limit: 5 });
+    assert.ok(Array.isArray(deadzones));
   } finally {
     rmSync(root, { recursive: true, force: true });
     rmSync(dbRoot, { recursive: true, force: true });

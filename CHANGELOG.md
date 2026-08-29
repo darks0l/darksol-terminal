@@ -9,7 +9,13 @@ All notable changes to `@darksol/terminal` are documented here.
 
 ## Unreleased
 
-No unreleased changes yet.
+## [0.24.0] - 2026-08-29
+
+### Added - fuller ReMEM codebase inspection
+
+- Added `darksol memory codebase graph <query>` for inventory, graph, context, or memory-style ReMEM codebase snapshots from the terminal.
+- Added `darksol memory codebase explain <query>` for one focused explanation of how a symbol or file fits the ingested code graph.
+- Added `darksol memory codebase entrypoints`, `owners`, `hotspots`, and `deadzones` so operators can inspect imported codebase graph shape without dropping into raw ReMEM commands.
 
 ## [0.23.2] - 2026-07-15
 

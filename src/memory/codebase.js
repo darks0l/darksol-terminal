@@ -63,6 +63,19 @@ function buildResourceGrant(opts = {}) {
   };
 }
 
+function buildGraphOptions(opts = {}) {
+  return {
+    project: opts.project,
+    limit: opts.limit,
+    neighborLimit: opts.neighborLimit,
+    maxContextChars: opts.maxContextChars,
+    connectionTypes: listFromInput(opts.connectionTypes),
+    nodeLabels: listFromInput(opts.labels),
+    owners: listFromInput(opts.owners),
+    resourceGrant: buildResourceGrant(opts),
+  };
+}
+
 function uniqueById(items) {
   const seen = new Set();
   return items.filter((item) => {
@@ -351,14 +364,71 @@ export async function contextCodebaseGraph(query, opts = {}) {
   const memory = await openCodebaseMemory(opts.dbPath || DEFAULT_DB_PATH);
   try {
     const adapter = createCodebaseMemoryAdapter(memory);
-    return await adapter.subgraph(query, {
-      project: opts.project,
-      limit: opts.limit,
-      neighborLimit: opts.neighborLimit,
-      maxContextChars: opts.maxContextChars,
-      connectionTypes: listFromInput(opts.connectionTypes),
-      resourceGrant: buildResourceGrant(opts),
+    return await adapter.subgraph(query, buildGraphOptions(opts));
+  } finally {
+    memory.close();
+  }
+}
+
+export async function graphCodebaseMemory(query, opts = {}) {
+  const memory = await openCodebaseMemory(opts.dbPath || DEFAULT_DB_PATH);
+  try {
+    const adapter = createCodebaseMemoryAdapter(memory);
+    return await adapter.asMemory(query, {
+      ...buildGraphOptions(opts),
+      displayType: opts.displayType || 'memory',
+      weightThreshold: opts.weightThreshold,
     });
+  } finally {
+    memory.close();
+  }
+}
+
+export async function explainCodebaseGraph(query, opts = {}) {
+  const memory = await openCodebaseMemory(opts.dbPath || DEFAULT_DB_PATH);
+  try {
+    const adapter = createCodebaseMemoryAdapter(memory);
+    return await adapter.explain(query, buildGraphOptions(opts));
+  } finally {
+    memory.close();
+  }
+}
+
+export async function entrypointsCodebaseGraph(opts = {}) {
+  const memory = await openCodebaseMemory(opts.dbPath || DEFAULT_DB_PATH);
+  try {
+    const adapter = createCodebaseMemoryAdapter(memory);
+    return await adapter.entrypoints(buildGraphOptions(opts));
+  } finally {
+    memory.close();
+  }
+}
+
+export async function ownersCodebaseGraph(opts = {}) {
+  const memory = await openCodebaseMemory(opts.dbPath || DEFAULT_DB_PATH);
+  try {
+    const adapter = createCodebaseMemoryAdapter(memory);
+    return await adapter.owners(buildGraphOptions(opts));
+  } finally {
+    memory.close();
+  }
+}
+
+export async function hotspotsCodebaseGraph(opts = {}) {
+  const memory = await openCodebaseMemory(opts.dbPath || DEFAULT_DB_PATH);
+  try {
+    const adapter = createCodebaseMemoryAdapter(memory);
+    return await adapter.hotspots(buildGraphOptions(opts));
+  } finally {
+    memory.close();
+  }
+}
+
+export async function deadzonesCodebaseGraph(opts = {}) {
+  const memory = await openCodebaseMemory(opts.dbPath || DEFAULT_DB_PATH);
+  try {
+    const adapter = createCodebaseMemoryAdapter(memory);
+    return await adapter.deadzones(buildGraphOptions(opts));
   } finally {
     memory.close();
   }
